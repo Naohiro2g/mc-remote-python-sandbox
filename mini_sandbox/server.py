@@ -6,17 +6,20 @@ connection.flush。ほかは method_not_found。認証は強制しない（token
 """
 
 import json
+import os
 import socketserver
+import threading
 import uuid
 
 from . import blocks
-from .world import World
+from .world import Y_MAX, Y_MIN, Y_SEA, World
 
-PROTOCOL = "24.0.0"
+PROTOCOL = "24.1.0"
 MC_VERSION = "1.21.11"
-SERVER_INFO = {"name": "mini-sandbox-prototype", "version": "0.1.0"}
+SERVER_INFO = {"name": "mc-remote-python-sandbox", "version": "2400.3.0"}
 OVERWORLD = "minecraft:overworld"
 DEFAULT_ORIGIN = [200, 0, 200]
+DEFAULT_PORT = 25585
 
 
 class RpcError(Exception):
@@ -110,7 +113,19 @@ class Session:
             "mc_version": MC_VERSION,
             "supported_mc_versions": [MC_VERSION],
             "catalogHash": CATALOG["catalogHash"],
-            "world_constants": {"y_sea": 62},
+            "world_constants": {"y_sea": Y_SEA},
+            "dimension_constants": {
+                OVERWORLD: {
+                    "y_min": Y_MIN,
+                    "y_max": Y_MAX,
+                    "y_steve_min": Y_MIN,
+                    "y_steve_max": Y_MAX + 1,
+                    "y_ground": 63,
+                    "y_sea": Y_SEA,
+                    "y_lava": None,
+                    "y_cloud": None,
+                }
+            },
             "session": str(uuid.uuid4()),
             "player": str(uuid.uuid4()),
             "dimension": self.dimension,
@@ -150,6 +165,8 @@ class Session:
         self.check_inside((x, y, z))
         touched = set()
         with self.world.lock:
+            if self.world.cells is None:
+                return
             self.world.set(x, y, z, v, touched)
             self.world.bump(touched)
         return None
@@ -169,6 +186,8 @@ class Session:
         self.check_inside(tuple(lo), tuple(hi))  # 一部でも外れたら何も置かない
         touched = set()
         with self.world.lock:
+            if self.world.cells is None:
+                return
             for x in range(lo[0], hi[0] + 1):
                 for y in range(lo[1], hi[1] + 1):
                     for z in range(lo[2], hi[2] + 1):
@@ -182,6 +201,8 @@ class Session:
         x, y, z = self.abs(*_ints(p, 3, "xyz"))
         self.check_inside((x, y, z))
         with self.world.lock:
+            if self.world.cells is None:
+                raise RpcError(-32000, "server_shutting_down")
             return _block_value(self.world.get(x, y, z))
 
     def world_getBlocks(self, p):
@@ -193,6 +214,8 @@ class Session:
             raise RpcError(-32000, "work_limit_exceeded")
         self.check_inside(tuple(lo), tuple(hi))
         with self.world.lock:
+            if self.world.cells is None:
+                raise RpcError(-32000, "server_shutting_down")
             return [
                 _block_value(self.world.get(x, y, z))
                 for x in range(lo[0], hi[0] + 1)
@@ -264,25 +287,75 @@ class SandboxServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, world, host="127.0.0.1", port=25595):
+    def __init__(self, world, host="127.0.0.1", port=DEFAULT_PORT):
         self.world = world
         super().__init__((host, port), _Handler)
 
 
-def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=25595):
-    """箱庭のプロセスの入口：共有メモリの世界に地形を置き、待ち受ける。"""
+def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, lifeline=None):
+    """箱庭のプロセスの入口：ポートを確保してから共有メモリの世界に地形を置き、待ち受ける。"""
     from multiprocessing import shared_memory
 
     try:
-        shm = shared_memory.SharedMemory(name=shm_name, track=False)
-    except TypeError:  # Python 3.12 以前
-        shm = shared_memory.SharedMemory(name=shm_name)
-    world = World(shm.buf, chat_queue)
-    world.init_terrain()
-    try:
-        server = SandboxServer(world, host, port)
+        server = SandboxServer(None, host, port)
     except OSError as e:
+        if lifeline is not None:
+            lifeline.close()
         ready.put(f"error: {e}")
         return
-    ready.put("ok")
-    server.serve_forever()
+
+    shm = None
+    world = None
+    ready_sent = False
+    clean_exit = False
+    try:
+        try:
+            shm = shared_memory.SharedMemory(name=shm_name, track=False)
+        except TypeError:  # Python 3.12 以前
+            shm = shared_memory.SharedMemory(name=shm_name)
+        world = World(shm.buf, chat_queue)
+        world.init_terrain()
+        server.world = world
+
+        if lifeline is not None:
+            server_thread = threading.Thread(
+                target=server.serve_forever,
+                kwargs={"poll_interval": 0.1},
+                name="sandbox-tcp",
+                daemon=True,
+            )
+            server_thread.start()
+            ready.put("ok")
+            ready_sent = True
+            try:
+                lifeline.recv()
+            except (EOFError, OSError, KeyboardInterrupt):
+                pass
+            try:
+                server.shutdown()
+                server_thread.join(timeout=1.0)
+            except KeyboardInterrupt:
+                pass
+            clean_exit = True
+        else:
+            ready.put("ok")
+            ready_sent = True
+            try:
+                server.serve_forever(poll_interval=0.1)
+            except KeyboardInterrupt:
+                pass
+    except Exception as e:
+        if not ready_sent:
+            ready.put(f"error: {e}")
+        else:
+            raise
+    finally:
+        if lifeline is not None:
+            lifeline.close()
+        server.server_close()
+        if world is not None:
+            world.close()
+        if shm is not None:
+            shm.close()
+        if clean_exit:
+            os._exit(0)

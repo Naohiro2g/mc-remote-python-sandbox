@@ -1,7 +1,7 @@
 [project]
-name = "pyxel-mini-sandbox"
-version = "0.1.0"
-description = "Add your description here"
+name = "mc-remote-python-sandbox"
+version = "2400.3.0"
+description = "Local Python Sandbox (100x100x100) and Pyxel App for McRemote (protocol 24.1.0)"
 readme = "README.md"
 authors = [
     { name = "Naohiro2g", email = "587586+Naohiro2g@users.noreply.github.com" }
@@ -9,13 +9,17 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "ipykernel>=7.4.0",
-    "minecraft-remote-api>=2400.0.0",
+    "minecraft-remote-api>=2400.2.0",
     "pyxel>=3.0.6",
 ]
 
 [project.scripts]
-pyxel-mini-sandbox = "pyxel_mini_sandbox:main"
+mc-remote-python-sandbox = "mini_sandbox.__main__:main"
 
 [build-system]
-requires = ["uv_build>=0.12.19,<0.13.0"]
+requires = ["uv_build>=0.11.7,<1.0.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "mini_sandbox"

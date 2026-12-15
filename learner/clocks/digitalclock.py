@@ -1,49 +1,69 @@
 # Digital date-clock display in the Minecraft world
-# YYYY-MM-DD
-# HH:MM:SS
-# Naohiro Tsuji 2021-06-28
+# YYYY-MM-DD / HH:MM:SS
 
 import datetime
 import time
 
-import param_mc_remote as param
-from double_buffer_display import BufferDisplay
-from mc_remote.minecraft import BuildMode, Minecraft
-from param_mc_remote import BUILD_ORIGIN as BO
+from mc_remote import Minecraft
+from mc_remote.mc_constants import block, dimension, world_info
+from mc_remote.minecraft import BuildMode
 
-from mc_constants import block, world_info
+ow = world_info.OVERWORLD
 
-X0 = -32
-Y0 = world_info.Y_SEA + 2
-Z0 = -32
+try:
+    from .double_buffer_display import BufferDisplay
+except ImportError:
+    from double_buffer_display import BufferDisplay
 
-# Connect to minecraft and open a session as player with origin location
-mc = Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR)
-
-mc.setDimension("overworld")
-mc.setBuildOrigin(BO.x, BO.y, BO.z)
-mc.setBuildMode(BuildMode.FAST)
+X0 = -50
+Z0 = -50
+Y0 = ow.Y_SEA + 60
 
 
-# display1 for year, month, and date in YYYY-MM-DD
-num_of_letters = len(datetime.datetime.now().strftime("%Y-%m-%d"))
-# top-left of the clock frame
-ap1 = (X0, Y0 + 24, Z0)
-display1 = BufferDisplay(
-    mc, anchor_position=ap1, block_frame=block.GOLD_BLOCK, num_of_letters=num_of_letters
-)
+def run_digital_clock(
+    mc: Minecraft,
+    ground: int = ow.Y_SEA,
+    *,
+    duration: float | None = None,
+) -> None:
+    y0 = ground + 2
 
-# display2 for hour, minute, second in HH:MM:SS
-num_of_letters = len(time.strftime("%H:%M:%S"))
-ap2 = (X0 + 6, Y0 + 12, Z0)
-display2 = BufferDisplay(mc, anchor_position=ap2,
-                         block_frame=block.IRON_BLOCK,
-                         num_of_letters=num_of_letters)
+    num_date = len(datetime.datetime.now().strftime("%Y-%m-%d"))
+    display1 = BufferDisplay(
+        mc,
+        anchor_position=(X0, Y0, Z0),
+        block_frame=block.GOLD_BLOCK,
+        num_of_letters=num_date,
+    )
 
-msg = datetime.datetime.now().strftime("%Y-%m-%d")
-display1.update(msg, block_letters=block.IRON_BLOCK)
+    num_time = len(time.strftime("%H:%M:%S"))
+    display2 = BufferDisplay(
+        mc,
+        anchor_position=(X0 + 6, Y0 - 12, Z0),
+        block_frame=block.IRON_BLOCK,
+        num_of_letters=num_time,
+    )
 
-while True:
-    msg = time.strftime("%H:%M:%S")
-    display2.update(msg, block_letters=block.SEA_LANTERN)
-    time.sleep(0.1)  # Rest for a while before drawing again.
+    display1.update(datetime.datetime.now().strftime("%Y-%m-%d"), block_letters=block.IRON_BLOCK)
+
+    deadline = None if duration is None else time.monotonic() + duration
+    while True:
+        display2.update(time.strftime("%H:%M:%S"), block_letters=block.SEA_LANTERN)
+        if deadline is not None and time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+
+
+def main() -> None:
+    import param_mc_remote as param
+
+    origin = param.BUILD_ORIGIN
+    with Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR) as mc:
+        mc.setDimension(dimension.OVERWORLD)
+        mc.setBuildOrigin(origin.x, origin.y, origin.z)
+        mc.setBuildMode(BuildMode.FAST)
+        run_digital_clock(mc, ground=ow.Y_SEA)
+
+
+if __name__ == "__main__":
+    main()
