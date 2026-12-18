@@ -1,15 +1,18 @@
 # mc-remote-python-sandbox（Python箱庭 ＋ Pyxelアプリ）
 
 > [!NOTE]
-> **🌐 言語方針について / Language Policy**  
-> 本リポジトリは、一次情報（SSOT）の鮮度と正確性を保つため、日本語を正本として記述しています。多言語参加やIssue/PRの利用方針については [主要言語についての方針転換 / Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md) をご覧ください。  
+> **🌐 言語方針について / Language Policy**
+> 本リポジトリは、一次情報（SSOT）の鮮度と正確性を保つため、日本語を正本として記述しています。多言語参加やIssue/PRの利用方針については [主要言語についての方針転換 / Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md) をご覧ください。
 > *This repository is maintained in Japanese as its primary Single Source of Truth (SSOT). Multi-language contributions are welcome. Please see our [Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md).*
 
 Minecraft 本体がなくても自分の PC だけで動く、**盆栽（Bonsai）サイズ・既定 100×100×100** の **Python箱庭（Python Sandbox）** と **Pyxelアプリ（Pyxel App）** です。
 
-1つのコマンドで、100×100×100 の箱庭サーバー（既定 `127.0.0.1:25585`）と Pyxel による 3D ビューワー窓を立ち上げ、別ターミナルの Python クライアント（[`minecraft-remote-api`](https://github.com/Naohiro2g/minecraft-remote-api)）や Scratch LAN からそのまま建築できます。
+1つのコマンドで、100×100×100 の箱庭サーバー（既定 `127.0.0.1:25525`）と Pyxel による 3D ビューワー窓を立ち上げ、別ターミナルの Python クライアント（[`minecraft-remote-api`](https://github.com/Naohiro2g/minecraft-remote-api)）や Scratch LAN からそのまま建築できます。
 
-[<img src="./images/pyramid.png" width="360">](./images/pyramid.png)
+[<img src="./images/100x100x100.png" width="360" alt="100x100x100">](./images/100x100x100.png)
+
+試作段階。最初は32x32x32だった。
+[<img src="./images/pyramid.png" width="360" alt="pyramid">](./images/pyramid.png)
 
 ---
 
@@ -35,7 +38,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 ### Step 2: 置き場所を決めて取得する
 
-McRemote の標準フォルダー構成（`$HOME/mc-remote/` 配下）に合わせて、目的に合った場所へ配置してください（`.venv` との紐付けを保つため、一度環境を作ったら後からフォルダー名や場所を移動しないことをおすすめします）。
+McRemote の標準フォルダー構成（`$HOME/mc-remote/` 配下）に合わせて、目的に合った場所へ配置してください。（AIエージェントを使用する場合は、一度環境を作ったら後からフォルダー名や場所を移動しないことをオススメします。取り返しのつかない大変なことになるわけではありませんが、過去セッションのメモリーなどのリンクが切れるため、修復が必要になります。）
 
 - **そのまま箱庭ツールとして動かす場合**: `mc-remote/tools/mc-remote-python-sandbox/`
 - **エディタや AI エージェントでコードや教材を改造する場合**: 最初から `mc-remote/projects/python/` 側（例: `mc-remote/projects/python/mc-remote-python-sandbox/`）
@@ -74,32 +77,33 @@ uv sync
 uv run mc-remote-python-sandbox
 ```
 
-`Python Sandbox: listening on 127.0.0.1:25585` と表示され、Pyxelアプリのウィンドウが開きます（`uv run python -m mini_sandbox` でも起動します）。
+`Python Sandbox: listening on 127.0.0.1:25525` と表示され、Pyxelアプリのウィンドウが開きます（`uv run python -m mini_sandbox` でも起動します）。
 
 ### Pyxelアプリの操作キー
 
 | キー / マウス | 操作 |
 | --- | --- |
-| `←` `→` `↑` `↓` / `W` `A` `S` `D` / 左ドラッグ | カメラ回転・仰角 |
+| `←` `→` `↑` `↓` / 左ドラッグ | カメラ回転・仰角 |
 | マウスホイール / `Z`・`X` | ズームイン / ズームアウト |
 | `R` | 北向き・初期視点にリセット |
 | `1` / `2` / `3` / `4` | 北 / 東 / 南 / 西から見る |
-| `F` | ウィンドウサイズ切替（200×200 ⇔ 400×400） |
+| `F` | ウィンドウサイズ切替（200×200 ⇔ 400×400 ⇔ 800×800） |
 | `Q` | 終了 |
 
-- 起動時に `--spin 0.25` を付けると展示用にカメラがゆっくり回り続けます。
-- 別ポートで待ち受ける場合は `--port 25595` のように指定できます（例: `.NET箱庭 LAN` と同時に動かす場合）。
+- 起動時に `--spin 0.125` を付けると展示用にカメラがゆっくり回り続けます。
+- `--frame-capture 10` を付けると、画面を約5 FPSでワークエリアルートの `FRAMES/` に保存し、指定秒数後に終了します。
+- 別ポートで待ち受ける場合は `--port 25526` のように指定できます。
 
 ---
 
 ## 3. 別ターミナルから Python 作例を実行する
 
-箱庭ウィンドウを開いたまま **別のターミナル** を開き、`learner/` フォルダで接続先ファイルを用意して実行します。接続先は `param_mc_remote.py`（Git 管理外）で切り替える仕組みになっており、既定では `127.0.0.1:25585` を指します。
+箱庭ウィンドウを開いたまま **別のターミナル** を開き、`examples/` フォルダで接続先ファイルを用意して実行します。接続先は `param_mc_remote.py`（Git 管理外）で切り替える仕組みになっており、既定では `127.0.0.1:25525` を指します。
 
 **Windows 11（PowerShell）**:
 
 ```powershell
-cd learner
+cd examples
 Copy-Item param_mc_remote.template.py param_mc_remote.py
 uv run python hello.py     # 初回接続：catalog から mc_constants.py / .pyi が生成される
 uv run python build.py     # 金のピラミッド（TRACE モードで1段ずつ建築）
@@ -108,17 +112,18 @@ uv run python build.py     # 金のピラミッド（TRACE モードで1段ず�
 **macOS / Linux**:
 
 ```bash
-cd learner
+cd examples
 cp param_mc_remote.template.py param_mc_remote.py
 uv run python hello.py     # 初回接続：catalog から mc_constants.py / .pyi が生成される
 uv run python build.py     # 金のピラミッド（TRACE モードで1段ずつ建築）
 ```
 
-時計などの発展作例も、同様に `learner/clocks/` で実行できます:
+時計などの発展作例も、同様に `examples/clocks/` で実行できます:
 
 ```bash
-cd learner/clocks
+cd examples/clocks
 cp param_mc_remote.template.py param_mc_remote.py   # PowerShell なら Copy-Item
+uv run python hello.py                               # 初回接続：catalog から mc_constants.py / .pyi が生成される
 uv run python digitalclock.py                        # デジタル日付・時計
 uv run python analogclock.py                         # アナログ時計
 ```
@@ -132,13 +137,16 @@ uv run python analogclock.py                         # アナログ時計
 
 ## 4. Scratch LAN パッケージから接続する
 
-`mc-remote-scratch-LAN`（`2400.2.0` 以降）の「接続する」メニューに最初から入っている **`127.0.0.1:25585`（.NET箱庭サーバー／ローカル既定）** と同じアドレス・ポートで待ち受けています。
+`mc-remote-scratch-LAN`（`v2400.2.0`）の初期接続先一覧には `Minecraft`（`127.0.0.1:25575`）と `.NET箱庭`（`127.0.0.1:25585`）の2件が入っています。Python箱庭は専用ポート **`127.0.0.1:25525`** で待ち受けるため、最初に1度だけ接続先を登録すると便利です（`.NET箱庭 LAN` の `25585` や Paper の `25575` と同時起動して使い分けられます）。
 
 1. `uv run mc-remote-python-sandbox` で Python箱庭を起動します。
-2. Scratch LAN から `127.0.0.1:25585` を選んで接続します。
-3. **ペアリング承認は不要**でそのまま接続が完了し、ブロック設置やチャット送信が Pyxelアプリへリアルタイムに反映されます。
+2. Scratch LAN の接続先設定画面で **`[＋ 接続先を追加]`** を押し、次の内容で追加・保存します。
+   - 表示名: `Python箱庭`
+   - ホスト: `127.0.0.1`
+   - ポート: **`25525`**
+3. 追加した接続先を選んで接続します（**ペアリング承認は不要**でそのまま接続が完了し、ブロック設置やチャット送信が Pyxelアプリへリアルタイムに反映されます）。
 
-※ `.NET箱庭 LAN`（同じく既定 `25585`）と同時に使う場合は、`uv run mc-remote-python-sandbox --port 25595` のように別ポートで起動し、Scratch 側の接続先ポートを切り替えてください。
+※ Scratch の設定を .NET箱庭 LAN（`127.0.0.1:25585`）のまま切り替えて使いたい場合は、Python箱庭を `uv run mc-remote-python-sandbox --port 25585` で起動してください。
 
 ---
 
@@ -150,9 +158,9 @@ uv run python analogclock.py                         # アナログ時計
 | --- | --- | --- |
 | `mini_sandbox/blocks.py` | 箱庭 | 39種類の共通基本ブロック（states・既定は Minecraft 1.21.11 準拠）と描画色 |
 | `mini_sandbox/world.py` | 箱庭 | 100×100×100 世界データ（共有メモリ、8×8×8 チャンクごとに版管理） |
-| `mini_sandbox/server.py` | 箱庭 | 改行区切り JSON-RPC TCP サーバー（既定 `127.0.0.1:25585`、protocol `24.1.0`） |
+| `mini_sandbox/server.py` | 箱庭 | 改行区切り JSON-RPC TCP サーバー（既定 `127.0.0.1:25525`、protocol `24.1.0`） |
 | `mini_sandbox/view.py` | アプリ（Pyxelアプリ） | Pyxel Cube による 3D 描画（更新チャンクのみ再メッシュ） |
-| `learner/` | クライアント作例 | Python クライアント（`minecraft-remote-api>=2400.2.0`）の練習コード群 |
+| `examples/` | クライアント作例 | Python クライアント（`minecraft-remote-api>=2400.2.0`）の練習コード群 |
 
 ### 世界サイズ・座標・API 範囲
 
@@ -170,6 +178,9 @@ uv run python analogclock.py                         # アナログ時計
   - ワールドの永続保存、`events.poll`、`player.*`、`entity.*`、`world.getHeight`、`world.spawnParticle` などは未対応です。
   - Pyxel を GUI アプリとして動かすため、Linux/WSL では画面表示できる環境（X11/Wayland または WSLg）が必要です。
   - 公開の Minecraft / .NET 箱庭を使う学習環境については [mc-remote.com](https://mc-remote.com/) と [`minecraft-remote-api`](https://github.com/Naohiro2g/minecraft-remote-api) を参照してください。
+- **ライセンス**:
+  - 本リポジトリのコード: [MIT License](./LICENSE)
+  - 同梱フォント（`assets/fonts/PixelMplus10-Regular.ttf` / `PixelMplus12-Regular.ttf`）: [M+ FONTS LICENSE](./assets/fonts/LICENSE_PixelMplus.txt)
 
 ---
 
@@ -177,4 +188,4 @@ uv run python analogclock.py                         # アナログ時計
 
 不具合や気づいた点は、以下のフィードバック窓口へお寄せください。
 
-- https://github.com/Naohiro2g/mc-remote-knowledge/issues/new?template=feedback.yml
+- <https://github.com/Naohiro2g/mc-remote-knowledge/issues/new?template=feedback.yml>

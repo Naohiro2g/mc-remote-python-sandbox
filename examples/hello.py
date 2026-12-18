@@ -1,9 +1,8 @@
 import param_mc_remote as param
-
 from mc_remote import Minecraft
 
 
-def run_hello(mc: Minecraft) -> None:
+def run_hello(mc):
     mc.postToChat("Hello, Minecraft from Python!")
     mc.setBlock(5, 62 + 5, 5, "sea_lantern")
 

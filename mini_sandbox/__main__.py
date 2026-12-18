@@ -1,4 +1,4 @@
-"""起動：uv run mc-remote-python-sandbox [--port 25585]
+"""起動：uv run mc-remote-python-sandbox [--port 25525]
 
 1つのコマンドで、Python箱庭（世界データと、127.0.0.1 で待ち受けるサーバー）と、
 Pyxelアプリ（窓）を立てる。
@@ -28,8 +28,10 @@ def _unlink_shm(shm):
 def main():
     ap = argparse.ArgumentParser(prog="mc-remote-python-sandbox")
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=25585)
+    ap.add_argument("--port", type=int, default=25525)
     ap.add_argument("--spin", type=float, default=0.0, help="展示用に、毎フレーム回す角度")
+    ap.add_argument("--frame-capture", type=float, metavar="SECONDS", default=0.0,
+                    help="画面を FRAMES/ に保存して指定秒数後に終了する")
     args = ap.parse_args()
 
     shm = shared_memory.SharedMemory(create=True, size=SHM_SIZE)
@@ -73,7 +75,7 @@ def main():
 
     world = World(shm.buf)
     try:
-        App(world, f"{args.host}:{args.port}", chat_queue, args.spin)
+        App(world, f"{args.host}:{args.port}", chat_queue, args.spin, args.frame_capture)
     finally:
         lifeline_w.close()
         world.close()

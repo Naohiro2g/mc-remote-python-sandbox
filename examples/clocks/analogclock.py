@@ -5,20 +5,20 @@ import datetime
 import math
 import time
 
+from mc_constants import block, dimension, world_info
 from mc_remote import Minecraft
-from mc_remote.mc_constants import block, dimension, world_info
+from mc_remote.minecraft import BuildMode
 from mc_remote.vec3 import Vec3
 
 ow = world_info.OVERWORLD
 
-BLOCK_HOUR_HAND = block.IRON_BLOCK
+BLOCK_HOUR_HAND = block.RED_WOOL
 LENGTH_HOUR_HAND = 0.65
-# BLOCK_MINUTE_HAND = block.RED_WOOL
-BLOCK_MINUTE_HAND = block.GOLD_BLOCK
+BLOCK_MINUTE_HAND = block.BLUE_WOOL
 LENGTH_MINUTE_HAND = 0.9
-BLOCK_SECOND_HAND = block.SEA_LANTERN
+BLOCK_SECOND_HAND = block.GLASS
 LENGTH_SECOND_HAND = 1.1
-BLOCK_RING = block.DIAMOND_BLOCK
+BLOCK_RING = block.GOLD_BLOCK
 
 
 def drawCircle(mc, x0, y0, z, radius, blockType=BLOCK_RING):
@@ -153,11 +153,14 @@ def big_clock(mc, clockCenter=None, radius=20, *, duration: float | None = None)
 def main():
     import param_mc_remote as param
 
+    X0, Y0, Z0 = 24, ow.Y_SEA + 20, 48
+    R = 22
     origin = param.BUILD_ORIGIN
     with Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR) as mc:
         mc.setDimension(dimension.OVERWORLD)
         mc.setBuildOrigin(origin.x, origin.y, origin.z)
-        big_clock(mc, Vec3(25, ow.Y_SEA + 16, 48), radius=20)
+        mc.setBuildMode(mode=BuildMode.FAST)
+        big_clock(mc, Vec3(X0, Y0, Z0), radius=R)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # AGENTS.md - mc-remote-python-sandbox
 
-`mc-remote-python-sandbox` は、自分の PC 上で 1 コマンドで起動する **Python箱庭（Python Sandbox）**（100×100×100、既定 `127.0.0.1:25585`）と **Pyxelアプリ（Pyxel App）**、および学習者向けサンプル群を収容するリポジトリです。
+`mc-remote-python-sandbox` は、自分の PC 上で 1 コマンドで起動する **Python箱庭（Python Sandbox）**（100×100×100、既定 `127.0.0.1:25525`）と **Pyxelアプリ（Pyxel App）**、および学習者向けサンプル群を収容するリポジトリです。
 
 ## McRemote SSOT
 

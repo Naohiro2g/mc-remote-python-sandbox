@@ -23,3 +23,13 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-root = ""
 module-name = "mini_sandbox"
+
+[tool.pylint.main]
+# pyxel は Rust 製バイナリ拡張なので、Pylint に実 import させて定数（KEY_NONE 等）を認識させる
+extension-pkg-allow-list = ["pyxel"]
+
+[tool.pylint.typecheck]
+# pyxel.init() 後にモジュールの __getattr__ が返す属性（dir() に出ないため Pylint が認識できない）
+generated-members = [
+    '^pyxel\.(width|height|frame_count|mouse_x|mouse_y|mouse_wheel|input_keys|input_text|dropped_files|screen|cursor|font|colors|images|tilemaps|channels|tones|sounds|musics)$',
+]

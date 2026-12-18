@@ -1,7 +1,7 @@
 """Double-buffer voxel display component (`BufferDisplay`)."""
 
+from mc_constants import block, world_info
 from mc_remote import Minecraft
-from mc_remote.mc_constants import block, world_info
 
 try:
     from .font_5x7 import FONT_HEIGHT, FONT_WIDTH, font_design

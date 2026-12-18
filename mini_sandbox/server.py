@@ -19,7 +19,7 @@ MC_VERSION = "1.21.11"
 SERVER_INFO = {"name": "mc-remote-python-sandbox", "version": "2400.3.0"}
 OVERWORLD = "minecraft:overworld"
 DEFAULT_ORIGIN = [200, 0, 200]
-DEFAULT_PORT = 25585
+DEFAULT_PORT = 25525  # Python Sandbox server default
 
 
 class RpcError(Exception):
@@ -32,7 +32,7 @@ def invalid(path=None):
     return RpcError(-32602, "invalid_params", **({"path": path} if path else {}))
 
 
-def _ints(params, n, name):
+def _ints(params, n):
     if not isinstance(params, list) or len(params) < n:
         raise invalid()
     for k in range(n):
@@ -134,14 +134,14 @@ class Session:
             "server": SERVER_INFO,
         }
 
-    def catalog_get(self, p):
+    def catalog_get(self, _p):
         return CATALOG
 
     def build_context(self):
         return {"dimension": self.dimension, "origin": list(self.origin)}
 
     def build_setOrigin(self, p):
-        self.origin = list(_ints(p, 3, "origin"))
+        self.origin = list(_ints(p, 3))
         return self.build_context()
 
     def build_setDimension(self, p):
@@ -155,24 +155,24 @@ class Session:
         if not isinstance(p, list) or len(p) != 1 or not isinstance(p[0], str):
             raise invalid("params[0]")
         self.world.post_chat(p[0])
-        return None
+        # return None
 
     def world_setBlock(self, p):
-        x, y, z = self.abs(*_ints(p, 3, "xyz"))
+        x, y, z = self.abs(*_ints(p, 3))
         if len(p) != 4:
             raise invalid()
         v = _block_variant(p[3], "params[3]")
         self.check_inside((x, y, z))
         touched = set()
         with self.world.lock:
-            if self.world.cells is None:
+            if self.world.closed:
                 return
             self.world.set(x, y, z, v, touched)
             self.world.bump(touched)
-        return None
+        # return None
 
     def _box(self, p):
-        c = _ints(p, 6, "box")
+        c = _ints(p, 6)
         a, b = self.abs(*c[:3]), self.abs(*c[3:])
         lo = [min(a[k], b[k]) for k in range(3)]
         hi = [max(a[k], b[k]) for k in range(3)]
@@ -186,22 +186,22 @@ class Session:
         self.check_inside(tuple(lo), tuple(hi))  # 一部でも外れたら何も置かない
         touched = set()
         with self.world.lock:
-            if self.world.cells is None:
+            if self.world.closed:
                 return
             for x in range(lo[0], hi[0] + 1):
                 for y in range(lo[1], hi[1] + 1):
                     for z in range(lo[2], hi[2] + 1):
                         self.world.set(x, y, z, v, touched)
             self.world.bump(touched)
-        return None
+        # return None
 
     def world_getBlock(self, p):
         if not isinstance(p, list) or len(p) != 3:
             raise invalid()
-        x, y, z = self.abs(*_ints(p, 3, "xyz"))
+        x, y, z = self.abs(*_ints(p, 3))
         self.check_inside((x, y, z))
         with self.world.lock:
-            if self.world.cells is None:
+            if self.world.closed:
                 raise RpcError(-32000, "server_shutting_down")
             return _block_value(self.world.get(x, y, z))
 
@@ -214,7 +214,7 @@ class Session:
             raise RpcError(-32000, "work_limit_exceeded")
         self.check_inside(tuple(lo), tuple(hi))
         with self.world.lock:
-            if self.world.cells is None:
+            if self.world.closed:
                 raise RpcError(-32000, "server_shutting_down")
             return [
                 _block_value(self.world.get(x, y, z))
@@ -226,7 +226,7 @@ class Session:
     def connection_flush(self, p):
         if p != []:
             raise invalid()
-        return None
+        # return None
 
 
 METHODS = {
@@ -255,7 +255,10 @@ CATALOG = _make_catalog()
 
 
 class _Handler(socketserver.StreamRequestHandler):
+    server: "SandboxServer"
+
     def handle(self):
+        assert self.server.world is not None
         session = Session(self.server.world)
         for raw in self.rfile:
             try:
@@ -287,8 +290,8 @@ class SandboxServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, world, host="127.0.0.1", port=DEFAULT_PORT):
-        self.world = world
+    def __init__(self, world: World | None, host="127.0.0.1", port=DEFAULT_PORT):
+        self.world: World | None = world
         super().__init__((host, port), _Handler)
 
 

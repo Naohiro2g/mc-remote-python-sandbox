@@ -4,8 +4,8 @@
 import datetime
 import time
 
+from mc_constants import block, dimension, world_info
 from mc_remote import Minecraft
-from mc_remote.mc_constants import block, dimension, world_info
 from mc_remote.minecraft import BuildMode
 
 ow = world_info.OVERWORLD
@@ -15,18 +15,11 @@ try:
 except ImportError:
     from double_buffer_display import BufferDisplay
 
-X0 = -50
-Z0 = -50
-Y0 = ow.Y_SEA + 60
-
 
 def run_digital_clock(
-    mc: Minecraft,
-    ground: int = ow.Y_SEA,
-    *,
+    mc: Minecraft, X0, Y0, Z0, *,
     duration: float | None = None,
 ) -> None:
-    y0 = ground + 2
 
     num_date = len(datetime.datetime.now().strftime("%Y-%m-%d"))
     display1 = BufferDisplay(
@@ -57,12 +50,17 @@ def run_digital_clock(
 def main() -> None:
     import param_mc_remote as param
 
+    X0 = -50
+    Z0 = -50
+    Y0 = ow.Y_SEA + 40
+
     origin = param.BUILD_ORIGIN
     with Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR) as mc:
         mc.setDimension(dimension.OVERWORLD)
         mc.setBuildOrigin(origin.x, origin.y, origin.z)
-        mc.setBuildMode(BuildMode.FAST)
-        run_digital_clock(mc, ground=ow.Y_SEA)
+        mc.setBuildMode(mode=BuildMode.FAST)
+        # run_digital_clock(mc, X0=X0, Y0=Y0, Z0=Z0, duration=120)  # works for only 120 seconds
+        run_digital_clock(mc, X0=X0, Y0=Y0, Z0=Z0)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
 import param_mc_remote as param
+from mc_constants import block, world_info
 from mc_remote import Minecraft
-from mc_remote.mc_constants import block, world_info
 from mc_remote.minecraft import BuildMode
 
 ow = world_info.OVERWORLD
 
 
-def build_pyramid(mc: Minecraft, x0=0, y0=ow.Y_SEA, z0=0, height=11, block_id=block.GOLD_BLOCK):
+def build_pyramid(mc, x0=0, y0=ow.Y_SEA, z0=0, height=11, block_id=block.GOLD_BLOCK):
     for level in range(height):
         half = height - level - 1
         mc.setBlocks(

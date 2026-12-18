@@ -33,16 +33,15 @@ class World:
         self.versions = buf[CELLS_SIZE:SHM_SIZE].cast("I")
         self.chat_queue = chat_queue
         self.lock = threading.Lock()  # 箱庭のプロセスの中で、接続ごとの thread の書き込みをそろえる
+        self.closed = False
 
     def close(self):
         """共有メモリの派生 memoryview を解放する（SharedMemory.close より前に呼ぶ）。"""
         with self.lock:
-            if self.cells is not None:
+            if not self.closed:
+                self.closed = True
                 self.cells.release()
-                self.cells = None
-            if self.versions is not None:
                 self.versions.release()
-                self.versions = None
 
     def init_terrain(self):
         stone = blocks.variant_of("minecraft:stone", {})
