@@ -1,9 +1,11 @@
 # mc-remote-python-sandbox（Python箱庭 ＋ Pyxelアプリ）
 
+**🌐 Languages:** **日本語 (SSOT)** | [English](./README_L10N/README.en.md)
+
 > [!NOTE]
 > **🌐 言語方針について / Language Policy**
-> 本リポジトリは、一次情報（SSOT）の鮮度と正確性を保つため、日本語を正本として記述しています。多言語参加やIssue/PRの利用方針については [主要言語についての方針転換 / Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md) をご覧ください。
-> *This repository is maintained in Japanese as its primary Single Source of Truth (SSOT). Multi-language contributions are welcome. Please see our [Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md).*
+> 本プロジェクトは設計の一次情報（SSOT）と各リポジトリ直下の正本 `README.md` を日本語で維持する一方、公開ホームページ・アプリ・クライアント・各リポジトリの翻訳版 README（`README_L10N/README.<locale>.md`）は英語を基準に多言語展開を順次進めています。方針の詳細や Issue/PR での多言語参加については [言語方針 / Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md) をご覧ください。
+> *Japanese remains the Single Source of Truth (SSOT) for system design and the canonical root `README.md`, while public surfaces, Apps, Clients, and localized READMEs (`README_L10N/README.<locale>.md`) are rolling out multi-language editions anchored on reviewed English. Multi-language contributions are welcome — see our [Language Policy](https://github.com/Naohiro2g/mc-remote-knowledge/blob/main/LANGUAGE_POLICY.md).*
 
 Minecraft 本体がなくても自分の PC だけで動く、**盆栽（Bonsai）サイズ・既定 100×100×100** の **Python箱庭（Python Sandbox）** と **Pyxelアプリ（Pyxel App）** です。
 
@@ -45,20 +47,20 @@ McRemote の標準フォルダー構成（`$HOME/mc-remote/` 配下）に合わ�
 
 #### 方法 A: Git がある場合（`git clone`）
 
-Windows 11（PowerShell 例・無改造利用）:
-
-```powershell
-mkdir -Force "$HOME\mc-remote\tools"
-cd "$HOME\mc-remote\tools"
-git clone https://github.com/Naohiro2g/mc-remote-python-sandbox.git
-cd mc-remote-python-sandbox
-```
-
-macOS / Linux（無改造利用）:
+macOS / Linux / Windows 11（Git for Windows の Git Bash）（無改造利用）:
 
 ```bash
 mkdir -p ~/mc-remote/tools
 cd ~/mc-remote/tools
+git clone https://github.com/Naohiro2g/mc-remote-python-sandbox.git
+cd mc-remote-python-sandbox
+```
+
+Windows 11（PowerShell を使う場合・無改造利用）:
+
+```powershell
+mkdir -Force "$HOME\mc-remote\tools"
+cd "$HOME\mc-remote\tools"
 git clone https://github.com/Naohiro2g/mc-remote-python-sandbox.git
 cd mc-remote-python-sandbox
 ```
@@ -90,9 +92,15 @@ uv run mc-remote-python-sandbox
 | `F` | ウィンドウサイズ切替（200×200 ⇔ 400×400 ⇔ 800×800） |
 | `Q` | 終了 |
 
-- 起動時に `--spin 0.125` を付けると展示用にカメラがゆっくり回り続けます。
-- `--frame-capture 10` を付けると、画面を約5 FPSでワークエリアルートの `FRAMES/` に保存し、指定秒数後に終了します。
-- 別ポートで待ち受ける場合は `--port 25526` のように指定できます。
+### 起動オプション
+
+| オプション | 既定値 | 説明 |
+| --- | --- | --- |
+| `--host HOST` | `127.0.0.1` | 待ち受けるバインドアドレス（同一 LAN の他端末から接続を受け付ける場合は `0.0.0.0` を指定） |
+| `--port PORT` | `25525` | 待ち受ける TCP ポート番号（例: `--port 25526`、`--port 25585`） |
+| `--spin DEG` | `0.0` | 展示用に、毎フレーム（30 FPS）カメラを水平回転させる角度（度、例: `--spin 0.125`） |
+| `--frame-capture SECONDS` | `0.0` | 画面を約 5 FPS でワークエリアルートの `FRAMES/` に PNG 保存し、指定秒数後に終了（`0` で無効、開始時に `FRAMES/` 内の既存ファイルは消去、例: `--frame-capture 10`） |
+| `-h`, `--help` | — | ヘルプを表示して終了 |
 
 ---
 
@@ -100,20 +108,20 @@ uv run mc-remote-python-sandbox
 
 箱庭ウィンドウを開いたまま **別のターミナル** を開き、`examples/` フォルダで接続先ファイルを用意して実行します。接続先は `param_mc_remote.py`（Git 管理外）で切り替える仕組みになっており、既定では `127.0.0.1:25525` を指します。
 
-**Windows 11（PowerShell）**:
-
-```powershell
-cd examples
-Copy-Item param_mc_remote.template.py param_mc_remote.py
-uv run python hello.py     # 初回接続：catalog から mc_constants.py / .pyi が生成される
-uv run python build.py     # 金のピラミッド（TRACE モードで1段ずつ建築）
-```
-
-**macOS / Linux**:
+**macOS / Linux / Windows 11（Git for Windows の Git Bash）**:
 
 ```bash
 cd examples
 cp param_mc_remote.template.py param_mc_remote.py
+uv run python hello.py     # 初回接続：catalog から mc_constants.py / .pyi が生成される
+uv run python build.py     # 金のピラミッド（TRACE モードで1段ずつ建築）
+```
+
+**Windows 11（PowerShell を使う場合）**:
+
+```powershell
+cd examples
+Copy-Item param_mc_remote.template.py param_mc_remote.py
 uv run python hello.py     # 初回接続：catalog から mc_constants.py / .pyi が生成される
 uv run python build.py     # 金のピラミッド（TRACE モードで1段ずつ建築）
 ```
