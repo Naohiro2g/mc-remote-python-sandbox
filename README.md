@@ -130,6 +130,15 @@ uv run python analogclock.py                         # アナログ時計
 
 [<img src="./images/clock.png" width="360">](./images/clock.png)
 
+3D モデル（`.obj`）を描画する作例も `examples/minecraft-renderObj/` に同梱しています（[詳細](./examples/minecraft-renderObj/README.md)）：
+
+```bash
+cd examples/minecraft-renderObj
+cp param_mc_remote.template.py param_mc_remote.py   # PowerShell なら Copy-Item
+uv run python hello.py                               # 初回接続：mc_constants.py / .pyi を生成
+uv run python minecraft-renderObjv3.py
+```
+
 - 建築コードを途中で止めたりエラーが出ても、箱庭とウィンドウは開いたまま次のコードをすぐ試せます。
 - `Minecraft.create(..., wirescope=True)` で WireScope を同時に開いて通信を観察することもできます。
 
@@ -181,6 +190,7 @@ uv run python analogclock.py                         # アナログ時計
 - **ライセンス**:
   - 本リポジトリのコード: [MIT License](./LICENSE)
   - 同梱フォント（`assets/fonts/PixelMplus10-Regular.ttf` / `PixelMplus12-Regular.ttf`）: [M+ FONTS LICENSE](./assets/fonts/LICENSE_PixelMplus.txt)
+  - 同梱 3D モデル作例（`examples/minecraft-renderObj/`）: [MIT License](./examples/minecraft-renderObj/LICENSE)（元コード: [stuffaboutcode.com](http://www.stuffaboutcode.com/2013/04/minecraft-pi-edition-3d-models-version-2.html)）
 
 ---
 
