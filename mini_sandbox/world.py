@@ -1,24 +1,24 @@
-"""世界データ：32×32×32 の窓。共有メモリに置き、箱庭のプロセスが書き、窓のプロセスが読む。
+"""世界データ：100×100×100 の窓。共有メモリに置き、箱庭のプロセスが書き、窓のプロセスが読む。
 
 座標は Minecraft の絶対座標のまま持つ（右手系、y が上）。
-水平は既定の原点 (200, 0, 200) を中心に 32×32、高さは y_sea=62 の地面をはさんで 56〜87。
+水平は既定の原点 (200, 0, 200) を中心に 100×100、高さは y_sea=62 の地面をはさんで 56〜155。
 
 共有メモリの中身：
 - cells    : N³ バイト。値は blocks.VARIANTS の番号（0 は空気）
-- versions : 8×8×8 の区切りごとの版（uint32 × 64）。書いた後に上げる。窓は版の変わった区切りだけ作り直す
+- versions : 8×8×8 の区切りごとの版（uint32 × 100）。書いた後に上げる。窓は版の変わった区切りだけ作り直す
 """
 
 import threading
 
 from . import blocks
 
-N = 64
+N = 100  # ワールドサイズ　view.py側も変えること。
 CENTER_X, CENTER_Z = 200, 200
-X_MIN, Z_MIN = CENTER_X - N // 2, CENTER_Z - N // 2  # 184..215
-Y_MIN, Y_MAX = 56, 56 + N - 1  # 56..87
+X_MIN, Z_MIN = CENTER_X - N // 2, CENTER_Z - N // 2  # 150..200..249  -50..0..+49
+Y_MIN, Y_MAX = 56, 56 + N - 1  # 56..62..96..155
 Y_SEA = 62
 CHUNK = 8
-CHUNKS = N // CHUNK
+CHUNKS = (N + CHUNK - 1) // CHUNK
 CELLS_SIZE = N * N * N
 SHM_SIZE = CELLS_SIZE + CHUNKS ** 3 * 4
 
@@ -33,6 +33,15 @@ class World:
         self.versions = buf[CELLS_SIZE:SHM_SIZE].cast("I")
         self.chat_queue = chat_queue
         self.lock = threading.Lock()  # 箱庭のプロセスの中で、接続ごとの thread の書き込みをそろえる
+        self.closed = False
+
+    def close(self):
+        """共有メモリの派生 memoryview を解放する（SharedMemory.close より前に呼ぶ）。"""
+        with self.lock:
+            if not self.closed:
+                self.closed = True
+                self.cells.release()
+                self.versions.release()
 
     def init_terrain(self):
         stone = blocks.variant_of("minecraft:stone", {})

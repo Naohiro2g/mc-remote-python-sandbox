@@ -1,7 +1,7 @@
 [project]
-name = "pyxel-mini-sandbox"
-version = "0.1.0"
-description = "Add your description here"
+name = "mc-remote-python-sandbox"
+version = "2400.3.0"
+description = "Local Python Sandbox (100x100x100) and Pyxel App for McRemote (protocol 24.1.0)"
 readme = "README.md"
 authors = [
     { name = "Naohiro2g", email = "587586+Naohiro2g@users.noreply.github.com" }
@@ -9,13 +9,27 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "ipykernel>=7.4.0",
-    "minecraft-remote-api>=2400.0.0",
+    "minecraft-remote-api>=2400.2.0",
     "pyxel>=3.0.6",
 ]
 
 [project.scripts]
-pyxel-mini-sandbox = "pyxel_mini_sandbox:main"
+mc-remote-python-sandbox = "mini_sandbox.__main__:main"
 
 [build-system]
-requires = ["uv_build>=0.12.19,<0.13.0"]
+requires = ["uv_build>=0.11.7,<1.0.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "mini_sandbox"
+
+[tool.pylint.main]
+# pyxel は Rust 製バイナリ拡張なので、Pylint に実 import させて定数（KEY_NONE 等）を認識させる
+extension-pkg-allow-list = ["pyxel"]
+
+[tool.pylint.typecheck]
+# pyxel.init() 後にモジュールの __getattr__ が返す属性（dir() に出ないため Pylint が認識できない）
+generated-members = [
+    '^pyxel\.(width|height|frame_count|mouse_x|mouse_y|mouse_wheel|input_keys|input_text|dropped_files|screen|cursor|font|colors|images|tilemaps|channels|tones|sounds|musics)$',
+]

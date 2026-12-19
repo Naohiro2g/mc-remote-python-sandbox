@@ -1,0 +1,11 @@
+PixelMplus (PixelMplus10-Regular.ttf, PixelMplus12-Regular.ttf)
+
+Copyright (c) 2016 Itou Hiroki (https://itouhiro.hatenablog.com/entry/20130602/font)
+Derived from M+ OUTLINE FONTS (M+ FONTS PROJECT).
+
+Licensed under the M+ FONTS LICENSE:
+https://mplusfonts.github.io/#license
+
+These font files are free fonts. Unlimited permission is granted to use,
+copy, and distribute them, with or without modification, either commercially
+or noncommercially. THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY.

@@ -1,26 +1,24 @@
-# from: https://github.com/martinohanlon/minecraft-clock
-# www.stuffaboutcode.com
 # Raspberry Pi, Minecraft Analogue Clock
+# based on: https://github.com/martinohanlon/minecraft-clock
 
 import datetime
 import math
 import time
 
-import param_mc_remote as param
-from mc_remote.minecraft import Minecraft
+from mc_constants import block, dimension, world_info
+from mc_remote import Minecraft
+from mc_remote.minecraft import BuildMode
 from mc_remote.vec3 import Vec3
-from param_mc_remote import BUILD_ORIGIN as BO
 
-from mc_constants import block, world_info
+ow = world_info.OVERWORLD
 
-BLOCK_HOUR_HAND = block.IRON_BLOCK
+BLOCK_HOUR_HAND = block.RED_WOOL
 LENGTH_HOUR_HAND = 0.65
-# BLOCK_MINUTE_HAND = block.RED_WOOL
-BLOCK_MINUTE_HAND = block.GOLD_BLOCK
+BLOCK_MINUTE_HAND = block.BLUE_WOOL
 LENGTH_MINUTE_HAND = 0.9
-BLOCK_SECOND_HAND = block.SEA_LANTERN
+BLOCK_SECOND_HAND = block.GLASS
 LENGTH_SECOND_HAND = 1.1
-BLOCK_RING = block.DIAMOND_BLOCK
+BLOCK_RING = block.GOLD_BLOCK
 
 
 def drawCircle(mc, x0, y0, z, radius, blockType=BLOCK_RING):
@@ -53,18 +51,12 @@ def drawCircle(mc, x0, y0, z, radius, blockType=BLOCK_RING):
 
 
 def drawLine(mc, x, y, z, x2, y2, blockType):
-    """Brensenham line algorithm"""
+    """Brensenham line algorithm."""
     steep = 0
     dx = abs(x2 - x)
-    if (x2 - x) > 0:
-        sx = 1
-    else:
-        sx = -1
+    sx = 1 if (x2 - x) > 0 else -1
     dy = abs(y2 - y)
-    if (y2 - y) > 0:
-        sy = 1
-    else:
-        sy = -1
+    sy = 1 if (y2 - y) > 0 else -1
     if dy > dx:
         steep = 1
         x, y = y, x
@@ -78,9 +70,9 @@ def drawLine(mc, x, y, z, x2, y2, blockType):
             mc.setBlock(x, y, z, blockType)
         while d >= 0:
             y += sy
-            d -= (2 * dx)
+            d -= 2 * dx
         x += sx
-        d += (2 * dy)
+        d += 2 * dy
     mc.setBlock(x2, y2, z, blockType)
 
 
@@ -91,8 +83,7 @@ def findPointOnCircle(cx, cy, radius, angle):
 
 
 def getAngleForHand(positionOnClock):
-    angle = 360 * (positionOnClock / 60.0)
-    return angle
+    return 360 * (positionOnClock / 60.0)
 
 
 def drawHourHand(mc, clockCenter, radius, hours, minutes, clear=False):
@@ -118,61 +109,58 @@ def drawSecondHand(mc, clockCenter, radius, seconds, clear=False):
     drawLine(mc, clockCenter.x, clockCenter.y, clockCenter.z + 1, secondHandEnd[0], secondHandEnd[1], blockType)
 
 
-def drawClock(mc, clockCenter, radius, time):
+def drawClock(mc, clockCenter, radius, now):
     drawCircle(mc, clockCenter.x, clockCenter.y, clockCenter.z, radius)
-    drawHourHand(mc, clockCenter, radius, time.hour, time.minute)
-    drawMinuteHand(mc, clockCenter, radius, time.minute)
-    drawSecondHand(mc, clockCenter, radius, time.second)
+    drawHourHand(mc, clockCenter, radius, now.hour, now.minute)
+    drawMinuteHand(mc, clockCenter, radius, now.minute)
+    drawSecondHand(mc, clockCenter, radius, now.second)
 
 
-def updateTime(mc, clockCenter, radius, lastTime, time):
-    # draw hour and minute hand
-    if lastTime.minute != time.minute:
-        # clear hour hand
+def updateTime(mc, clockCenter, radius, lastTime, now):
+    if lastTime.minute != now.minute:
         drawHourHand(mc, clockCenter, radius, lastTime.hour, lastTime.minute, clear=True)
-        # new hour hand
-        drawHourHand(mc, clockCenter, radius, time.hour, time.minute)
-
-        # clear hand
+        drawHourHand(mc, clockCenter, radius, now.hour, now.minute)
         drawMinuteHand(mc, clockCenter, radius, lastTime.minute, clear=True)
-        # new hand
-        drawMinuteHand(mc, clockCenter, radius, time.minute)
-
-    # draw second hand
-    if lastTime.second != time.second:
-        # clear hand
+        drawMinuteHand(mc, clockCenter, radius, now.minute)
+    if lastTime.second != now.second:
         drawSecondHand(mc, clockCenter, radius, lastTime.second, clear=True)
-        # new hand
-        drawSecondHand(mc, clockCenter, radius, time.second)
+        drawSecondHand(mc, clockCenter, radius, now.second)
 
 
-def big_clock(mc, clockCenter=None, radius=20):
+def big_clock(mc, clockCenter=None, radius=20, *, duration: float | None = None):
     if clockCenter is None:
         clockCenter = Vec3(0, 96, 0)
 
-    # clear area
-    mc.setBlocks(clockCenter.x - radius, clockCenter.y - radius, clockCenter.z - 1,
-                 clockCenter.x + radius, clockCenter.y + radius, clockCenter.z + 1, block.AIR)
-
+    mc.setBlocks(
+        clockCenter.x - radius, clockCenter.y - radius, clockCenter.z - 1,
+        clockCenter.x + radius, clockCenter.y + radius, clockCenter.z + 1,
+        block.AIR,
+    )
     mc.postToChat(f"Analog Clock started at: ({clockCenter.x}, {clockCenter.y}, {clockCenter.z})")
 
     lastTime = datetime.datetime.now()
     drawClock(mc, clockCenter, radius, lastTime)
+    deadline = None if duration is None else time.monotonic() + duration
     while True:
-        # this thing runs forever in thread
         nowTime = datetime.datetime.now()
         updateTime(mc, clockCenter, radius, lastTime, nowTime)
         lastTime = nowTime
+        if deadline is not None and time.monotonic() >= deadline:
+            break
         time.sleep(0.25)
 
 
 def main():
-    # Connect to minecraft and open a session as player with origin location
-    mc = Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR)
-    mc.setDimension("overworld")
-    mc.setBuildOrigin(BO.x, BO.y, BO.z)
+    import param_mc_remote as param
 
-    big_clock(mc, Vec3(8, (world_info.Y_SEA + 16), 30), radius=20)
+    X0, Y0, Z0 = 24, ow.Y_SEA + 20, 48
+    R = 22
+    origin = param.BUILD_ORIGIN
+    with Minecraft.create(address=param.ADRS_MCR, port=param.PORT_MCR) as mc:
+        mc.setDimension(dimension.OVERWORLD)
+        mc.setBuildOrigin(origin.x, origin.y, origin.z)
+        mc.setBuildMode(mode=BuildMode.FAST)
+        big_clock(mc, Vec3(X0, Y0, Z0), radius=R)
 
 
 if __name__ == "__main__":
