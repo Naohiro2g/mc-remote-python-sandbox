@@ -7,7 +7,6 @@
 
 import math
 import os
-import queue
 import signal
 import time
 
@@ -218,7 +217,7 @@ def _find_font2(size=12):
 
 
 class App:
-    def __init__(self, world, address, chat_queue, spin=0.0, frame_capture=0.0):
+    def __init__(self, world, address, chat_conn, spin=0.0, frame_capture=0.0):
         pyxel.init(
             800,
             800,
@@ -230,7 +229,7 @@ class App:
         )
         signal.signal(signal.SIGINT, signal.SIG_DFL)  # 背面ウィンドウ時でも Ctrl-C でフレーム待ちせず即終了させる
         face_colors = blocks.install_palette(pyxel)
-        self.world, self.address, self.chat_queue = world, address, chat_queue
+        self.world, self.address, self.chat_conn = world, address, chat_conn
         self.chat = []
         self.view = WorldView(world, face_colors, spin)
         self.control_text = "Arrows:turn wheel/Z-X:zoom R:north F:screen size"
@@ -271,11 +270,14 @@ class App:
 
     def draw(self):
         self.view.draw(0, 0, pyxel.width, pyxel.height)
-        try:
-            while True:
-                self.chat = (self.chat + [self.chat_queue.get_nowait()])[-6:]
-        except queue.Empty:
-            pass
+        if self.chat_conn is not None:
+            try:
+                for _ in range(32):
+                    if not self.chat_conn.poll():
+                        break
+                    self.chat = (self.chat + [self.chat_conn.recv()])[-6:]
+            except (EOFError, OSError):
+                self.chat_conn = None
         chat = self.chat
         # header
         scale = pyxel.width // 200

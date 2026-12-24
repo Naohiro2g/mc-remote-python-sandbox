@@ -10,7 +10,6 @@ Pyxelアプリ（窓）を立てる。
 
 import argparse
 import multiprocessing as mp
-import queue
 import sys
 from multiprocessing import shared_memory
 
@@ -36,29 +35,42 @@ def main():
 
     shm = shared_memory.SharedMemory(create=True, size=SHM_SIZE)
     ctx = mp.get_context("spawn")
-    chat_queue, ready = ctx.Queue(), ctx.Queue()
+    chat_r, chat_w = ctx.Pipe(duplex=False)
+    ready_r, ready_w = ctx.Pipe(duplex=False)
     lifeline_r, lifeline_w = ctx.Pipe(duplex=False)
     sandbox = ctx.Process(
         target=server.serve,
-        args=(shm.name, chat_queue, ready, args.host, args.port, lifeline_r),
+        args=(shm.name, chat_w, ready_w, args.host, args.port, lifeline_r),
         name="sandbox",
         daemon=True,
     )
     try:
         sandbox.start()
     except Exception:
+        chat_r.close()
+        chat_w.close()
+        ready_r.close()
+        ready_w.close()
         lifeline_r.close()
         lifeline_w.close()
         shm.close()
         _unlink_shm(shm)
         raise
+    chat_w.close()
+    ready_w.close()
     lifeline_r.close()  # 親の終了（Pyxel の Rust 側 exit を含む）で子に EOF を届けるため、親では閉じる
 
     try:
-        status = ready.get(timeout=20)
-    except queue.Empty:
-        status = "error: startup timed out"
+        if ready_r.poll(20):
+            status = ready_r.recv()
+        else:
+            status = "error: startup timed out"
+    except EOFError:
+        status = "error: sandbox exited before ready"
+    finally:
+        ready_r.close()
     if status != "ok":
+        chat_r.close()
         lifeline_w.close()
         sandbox.join(timeout=2.0)
         if sandbox.is_alive():
@@ -75,8 +87,9 @@ def main():
 
     world = World(shm.buf)
     try:
-        App(world, f"{args.host}:{args.port}", chat_queue, args.spin, args.frame_capture)
+        App(world, f"{args.host}:{args.port}", chat_r, args.spin, args.frame_capture)
     finally:
+        chat_r.close()
         lifeline_w.close()
         world.close()
         shm.close()
