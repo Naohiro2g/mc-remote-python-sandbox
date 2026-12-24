@@ -295,7 +295,7 @@ class SandboxServer(socketserver.ThreadingTCPServer):
         super().__init__((host, port), _Handler)
 
 
-def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, lifeline=None):
+def serve(shm_name, chat_conn, ready, host="127.0.0.1", port=DEFAULT_PORT, lifeline=None):
     """箱庭のプロセスの入口：ポートを確保してから共有メモリの世界に地形を置き、待ち受ける。"""
     from multiprocessing import shared_memory
 
@@ -304,7 +304,20 @@ def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, life
     except OSError as e:
         if lifeline is not None:
             lifeline.close()
-        ready.put(f"error: {e}")
+        if ready is not None:
+            try:
+                ready.send(f"error: {e}")
+            except OSError:
+                pass
+            try:
+                ready.close()
+            except OSError:
+                pass
+        if chat_conn is not None:
+            try:
+                chat_conn.close()
+            except OSError:
+                pass
         return
 
     shm = None
@@ -316,7 +329,7 @@ def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, life
             shm = shared_memory.SharedMemory(name=shm_name, track=False)
         except TypeError:  # Python 3.12 以前
             shm = shared_memory.SharedMemory(name=shm_name)
-        world = World(shm.buf, chat_queue)
+        world = World(shm.buf, chat_conn)
         world.init_terrain()
         server.world = world
 
@@ -328,7 +341,7 @@ def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, life
                 daemon=True,
             )
             server_thread.start()
-            ready.put("ok")
+            ready.send("ok")
             ready_sent = True
             try:
                 lifeline.recv()
@@ -341,7 +354,7 @@ def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, life
                 pass
             clean_exit = True
         else:
-            ready.put("ok")
+            ready.send("ok")
             ready_sent = True
             try:
                 server.serve_forever(poll_interval=0.1)
@@ -349,15 +362,28 @@ def serve(shm_name, chat_queue, ready, host="127.0.0.1", port=DEFAULT_PORT, life
                 pass
     except Exception as e:
         if not ready_sent:
-            ready.put(f"error: {e}")
+            try:
+                ready.send(f"error: {e}")
+            except OSError:
+                pass
         else:
             raise
     finally:
+        if ready is not None:
+            try:
+                ready.close()
+            except OSError:
+                pass
         if lifeline is not None:
             lifeline.close()
         server.server_close()
         if world is not None:
             world.close()
+        elif chat_conn is not None:
+            try:
+                chat_conn.close()
+            except OSError:
+                pass
         if shm is not None:
             shm.close()
         if clean_exit:

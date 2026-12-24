@@ -28,10 +28,10 @@ def chunk_key(cx, cy, cz):
 
 
 class World:
-    def __init__(self, buf, chat_queue=None):
+    def __init__(self, buf, chat_conn=None):
         self.cells = buf[:CELLS_SIZE]
         self.versions = buf[CELLS_SIZE:SHM_SIZE].cast("I")
-        self.chat_queue = chat_queue
+        self.chat_conn = chat_conn
         self.lock = threading.Lock()  # 箱庭のプロセスの中で、接続ごとの thread の書き込みをそろえる
         self.closed = False
 
@@ -40,6 +40,11 @@ class World:
         with self.lock:
             if not self.closed:
                 self.closed = True
+                if self.chat_conn is not None:
+                    try:
+                        self.chat_conn.close()
+                    except OSError:
+                        pass
                 self.cells.release()
                 self.versions.release()
 
@@ -98,8 +103,12 @@ class World:
             self.versions[k] += 1
 
     def post_chat(self, text):
-        if self.chat_queue is not None:
-            self.chat_queue.put(text)
+        with self.lock:
+            if self.chat_conn is not None and not self.closed:
+                try:
+                    self.chat_conn.send(text)
+                except (BrokenPipeError, OSError, ValueError):
+                    pass
 
     # --- 窓の側 --------------------------------------------------------------
     def raw(self, lx, ly, lz):
