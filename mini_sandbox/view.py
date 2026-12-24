@@ -28,6 +28,11 @@ FACES = (
     ((0, 0, 1), ((1, 0, 1), (1, 1, 1), (0, 1, 1), (0, 0, 1)), 1),
     ((0, 0, -1), ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)), 1),
 )
+NN = N * N
+FACE_TABLE = tuple(
+    (nx, ny, nz, nx * NN + ny * N + nz, quad, (nx, ny, nz) * 2, slot)
+    for (nx, ny, nz), quad, slot in FACES
+)
 # 窓の中の番号 → 描画の座標（原点 (200, 62, 200) を 0 に）
 OX, OY, OZ = X_MIN - CENTER_X, Y_MIN - Y_SEA, Z_MIN - CENTER_Z
 # FACING = ("N", "W", "S", "E")
@@ -49,6 +54,8 @@ class WorldView(Node):
         self.reset_view(yaw=15.0)
         # variant 番号 → (block_id, alpha or None)
         self.info = [(bid, blocks.TRANSPARENT.get(bid)) for bid, _ in blocks.VARIANTS]
+        self.opaque = [bid != "minecraft:air" and blocks.TRANSPARENT.get(bid) is None for bid, _ in blocks.VARIANTS]
+        self.v_meta = [(bid, alpha, face_colors.get(bid, (0, 0, 0))) for bid, alpha in self.info]
         self.yaw, self.pitch, self.dist = 0.0, 0.0, 0.0  # reset_view で上書き
         self._mx, self._my = None, None
         self.reset_view(yaw=15.0)
@@ -61,47 +68,84 @@ class WorldView(Node):
         return FACING[int(((self.yaw % 360) + 0) // 45) % 8]
 
     # --- 作り直し -----------------------------------------------------------
-    def rebuild_changed(self, budget_ms=12):
+    def rebuild_changed(self, budget_ms=30):
         """版の変わった区切りだけ作り直す。読む途中で書かれても、版がまた上がるので次の回で追いつく。"""
         start = time.perf_counter()
         versions = self.world.versions
+        pending = {}
         for key in range(CHUNKS ** 3):
             v = versions[key]
             if v == self.seen[key]:
                 continue
             self.seen[key] = v  # 先に版を読んでから作る
             groups = self._build_chunk(key)
-            self.chunks[key] = [
+            pending[key] = [
                 (col, alpha, Primitive(Primitive.MODE_TRIANGLES, p, i, n))
                 for (col, alpha), (p, i, n) in groups.items()
             ]
             if (time.perf_counter() - start) * 1000 > budget_ms:
-                return
+                break
+        if pending:
+            self.chunks.update(pending)
 
     def _build_chunk(self, key):
-        raw, info, colors = self.world.raw, self.info, self.face_colors
+        cells = self.world.cells
+        opaque = self.opaque
+        info = self.info
+        v_meta = self.v_meta
         groups = {}
         cx, cy, cz = key // (CHUNKS * CHUNKS), key // CHUNKS % CHUNKS, key % CHUNKS
-        for lx in range(cx * CHUNK, min((cx + 1) * CHUNK, N)):
-            for ly in range(cy * CHUNK, min((cy + 1) * CHUNK, N)):
-                for lz in range(cz * CHUNK, min((cz + 1) * CHUNK, N)):
-                    v = raw(lx, ly, lz)
-                    if v == blocks.AIR:
+        x0, x1 = cx * CHUNK, min((cx + 1) * CHUNK, N)
+        y0, y1 = cy * CHUNK, min((cy + 1) * CHUNK, N)
+        z0, z1 = cz * CHUNK, min((cz + 1) * CHUNK, N)
+        air = blocks.AIR
+        last = N - 1
+        for lx in range(x0, x1):
+            px = lx + OX
+            base_x = lx * NN
+            has_px = lx < last
+            has_nx = lx > 0
+            for ly in range(y0, y1):
+                py = ly + OY
+                base_xy = base_x + ly * N
+                has_py = ly < last
+                has_ny = ly > 0
+                for lz in range(z0, z1):
+                    idx = base_xy + lz
+                    v = cells[idx]
+                    if v == air:
                         continue
-                    bid, alpha = info[v]
-                    for (nx, ny, nz), quad, slot in FACES:
-                        n = raw(lx + nx, ly + ny, lz + nz)
-                        if n is not None and n != blocks.AIR:
-                            nbid, nalpha = info[n]
-                            if nalpha is None or nbid == bid:
+                    # 6 方向がすべて範囲内かつ不透明なら完全に埋もれているのでスキップ
+                    if (has_px and has_nx and has_py and has_ny and 0 < lz < last
+                            and opaque[cells[idx + NN]] and opaque[cells[idx - NN]]
+                            and opaque[cells[idx + N]] and opaque[cells[idx - N]]
+                            and opaque[cells[idx + 1]] and opaque[cells[idx - 1]]):
+                        continue
+                    pz = lz + OZ
+                    bid, alpha, vcols = v_meta[v]
+                    for nx, ny, nz, off, quad, norm2, slot in FACE_TABLE:
+                        if not ((nx > 0 and not has_px) or (nx < 0 and not has_nx)
+                                or (ny > 0 and not has_py) or (ny < 0 and not has_ny)
+                                or (nz > 0 and lz == last) or (nz < 0 and lz == 0)):
+                            nv = cells[idx + off]
+                            if nv != air and (opaque[nv] or info[nv][0] == bid):
                                 continue  # 隣が不透明か、同じ半透明のブロック
-                        col = colors[bid][slot]
-                        p, i, nn = groups.setdefault((col, alpha), ([], [], []))
+                        col = vcols[slot]
+                        g = groups.get((col, alpha))
+                        if g is None:
+                            g = ([], [], [])
+                            groups[(col, alpha)] = g
+                        p, i, nn = g
                         base = len(p) // 3
-                        for qx, qy, qz in quad:
-                            p += (lx + qx + OX, ly + qy + OY, lz + qz + OZ)
-                        i += (base, base + 1, base + 2, base, base + 2, base + 3)
-                        nn += (nx, ny, nz, nx, ny, nz)  # 法線は三角形ごと
+                        q0, q1, q2, q3 = quad
+                        p.extend((
+                            px + q0[0], py + q0[1], pz + q0[2],
+                            px + q1[0], py + q1[1], pz + q1[2],
+                            px + q2[0], py + q2[1], pz + q2[2],
+                            px + q3[0], py + q3[1], pz + q3[2],
+                        ))
+                        i.extend((base, base + 1, base + 2, base, base + 2, base + 3))
+                        nn.extend(norm2)  # 法線は三角形ごと
         return groups
 
     # --- 毎フレーム ----------------------------------------------------------
